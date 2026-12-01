@@ -644,7 +644,21 @@ async function clDownload(filename,data,kind){
   const msgEl=document.getElementById('dlmsg');const say=t=>{if(msgEl)msgEl.textContent=t;};
   try{const dl=await claude.use('downloads');if(!dl){say('이 화면에서는 파일 저장을 할 수 없어요. claude.ai에서 페이지를 직접 열어 주세요.');return;}
     await dl.save({filename,data});say('저장했어요! ('+filename+')');}
-  catch(e){const c=e&&e.code;say(c==='declined'?'저장을 취소했어요.':c==='rate_limited'?'잠시 후 다시 눌러 주세요.':'파일을 저장하지 못했어요. claude.ai에서 페이지를 직접 열어 다시 해 보세요.');}
+  catch(e){const c=(e&&e.code)||'unknown';const ext=(filename.split('.').pop()||'').toUpperCase();
+    const M={declined:'저장을 취소했어요.',rate_limited:'저장 창이 이미 열려 있거나 너무 자주 눌렀어요. 잠시 후 다시 눌러 주세요.',
+      extension_not_enabled:`이 화면에서는 ${ext} 파일 저장이 막혀 있어요. 아래 '🖼️ PNG 이미지로 저장'이나 '🖨️ 바로 인쇄'를 써 주세요.`,
+      rejected_extension:`${ext} 파일은 저장할 수 없는 형식이에요. '🖼️ PNG 이미지로 저장'이나 '🖨️ 바로 인쇄'를 써 주세요.`,
+      host_unavailable:'이 앱에서는 파일을 저장할 수 없어요. 컴퓨터 브라우저(크롬 등)에서 claude.ai로 열어 주세요.',
+      too_large:'파일이 너무 커요. 라벨 크기를 줄이거나 PNG로 저장해 보세요.'};
+    say((M[c]||`파일을 저장하지 못했어요. '🖨️ 바로 인쇄'로 PDF 저장을 해 보세요.`)+` (오류: ${c})`);}
+}
+function printNow(){
+  const say=t=>{const m=document.getElementById('dlmsg');if(m)m.textContent=t;};
+  let pa=document.getElementById('printArea');if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}
+  const {css,body}=labelHTML(true);
+  pa.innerHTML=`<style>@media screen{#printArea{display:none}}@media print{@page{size:A4;margin:8mm 10mm}body{margin:0;background:#fff}body>main,#elModal{display:none!important}}${css.split('.pview ').join('#printArea ')}</style>${body}`;
+  say('인쇄 창에서 대상(프린터)을 \'PDF로 저장\'으로 고르면 PDF 파일이 돼요. 배율은 100%!');
+  try{window.print();}catch(e){say('이 화면에서는 인쇄 창을 열 수 없어요. PNG 이미지로 저장해 주세요.');}
 }
 function labelHTML(forPreview){
   const S=CL.sz||15,GAP=2.5,ROWG=2.6,list=CL.students.slice().sort((a,b)=>a.no-b.no);
@@ -736,7 +750,8 @@ async function makePDF(pages){
   return new Blob(parts,{type:'application/pdf'});
 }
 async function dlPDF(){const say=t=>{const m=document.getElementById('dlmsg');if(m)m.textContent=t;};say('PDF 만드는 중…');
-  const pages=await renderPages();const blob=await makePDF(pages);await clDownload('키캡라벨_인쇄.pdf',blob);}
+  let blob;try{const pages=await renderPages();blob=await makePDF(pages);}catch(e){say('PDF를 만드는 중 문제가 생겼어요. PNG 이미지로 저장해 보세요. ('+(e&&e.message||e)+')');return;}
+  await clDownload('키캡라벨_인쇄.pdf',blob);}
 async function dlPNG(){const say=t=>{const m=document.getElementById('dlmsg');if(m)m.textContent=t;};say('이미지 만드는 중…');
   const pages=await renderPages();
   for(let i=0;i<pages.length;i++){const blob=await canvasBlob(pages[i],'image/png');await clDownload(`키캡라벨_${i+1}쪽.png`,blob);
@@ -751,6 +766,7 @@ function renderPrint(){
    <div class="row3"><label class="tag">라벨 크기 <select id="psz">${[12,13,14,15,16].map(v=>`<option ${v===(CL.sz||15)?'selected':''}>${v}</option>`).join('')}</select> mm 정사각형</label>
    <label class="tag"><input type="checkbox" id="pguide" ${CL.guide!==false?'checked':''}> 자르는 점선</label></div>
    <div class="row3" style="margin-top:10px"><button class="big" id="dlpdf">📄 PDF로 저장</button></div>
+   <div class="row3" style="margin-top:8px"><button class="ghost" id="dlpng">🖼️ PNG 이미지로 저장 (${pages}장)</button><button class="ghost" id="prnow">🖨️ 바로 인쇄</button></div>
    <div class="row3" style="margin-top:8px"><button class="ghost" id="dlhtml">🌐 HTML 파일</button><button class="ghost" id="dlcsv">📥 CSV</button><button class="ghost" id="back">← 학급 모드</button></div>
    <p id="dlmsg" class="tag" style="min-height:20px;margin-top:6px"></p>
    <div class="box" style="text-align:left;font-size:14px">🖨️ <b>PDF</b>를 열어 인쇄할 때 <b>배율 '실제 크기(100%)'</b>, 용지 A4로 레이저 프린터에 인쇄하세요. ('페이지에 맞춤'은 크기가 살짝 줄어요)<br>
@@ -762,6 +778,8 @@ function renderPrint(){
   ['psz','pguide'].forEach(id=>document.getElementById(id).onchange=re);
   const anyDone=()=>{if(!CL.students.some(s=>s.word)){document.getElementById('dlmsg').textContent='아직 문구를 고른 학생이 없어요.';return false;}return true;};
   document.getElementById('dlpdf').onclick=()=>{if(anyDone())dlPDF();};
+  document.getElementById('dlpng').onclick=()=>{if(anyDone())dlPNG().catch(e=>{document.getElementById('dlmsg').textContent='이미지를 만들지 못했어요. ('+(e&&e.message||e)+')';});};
+  document.getElementById('prnow').onclick=()=>{if(anyDone())printNow();};
   document.getElementById('dlhtml').onclick=()=>{if(!done){document.getElementById('dlmsg').textContent='아직 문구를 고른 학생이 없어요.';return;}clDownload('키캡라벨_인쇄.html',labelHTML(false));};
   document.getElementById('dlcsv').onclick=()=>clDownload('키캡문구.csv','﻿번호,이름,문구,뜻,원소기호\n'+CL.students.map(s=>[s.no,s.name,s.word,s.mean,s.seg.map(capSym).join(' ')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'));
   document.getElementById('back').onclick=renderClass;
