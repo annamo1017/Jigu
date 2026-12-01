@@ -674,6 +674,74 @@ ${p}.wd b{font-size:3.6mm;color:#222;letter-spacing:.3mm}`;
   if(forPreview)return {css,body};
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>원소기호 키캡 라벨</title><style>${css}</style></head><body>${body}<script>setTimeout(()=>window.print(),400)<\/script></body></html>`;
 }
+/* ===== 인쇄용 이미지/PDF 만들기 (300dpi) ===== */
+const DPI=300,MM=DPI/25.4;
+function rrect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+async function renderPages(){
+  try{await document.fonts.ready;}catch(e){}
+  const S=CL.sz||15,GAP=2.5,ROWG=2.6,list=CL.students.slice().sort((a,b)=>a.no-b.no);
+  const F='"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",Arial,sans-serif';
+  const pages=[];
+  for(let pi=0;pi*15<list.length;pi++){
+    const c=document.createElement('canvas');c.width=Math.round(210*MM);c.height=Math.round(297*MM);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.textBaseline='middle';
+    const L=10*MM;let y=8*MM;
+    x.fillStyle='#888';x.font=`${2.8*MM}px ${F}`;x.fillText(`원소기호 키캡 라벨 · ${pi+1}쪽 · 실제 크기(100%)로 인쇄 · 점선을 따라 잘라 키캡 윗면에 붙이세요`,L,y+1.4*MM);
+    y+=5.8*MM;
+    list.slice(pi*15,pi*15+15).forEach(s=>{
+      const cy=y+S*MM/2;
+      x.fillStyle='#555';x.font=`700 ${4.2*MM}px ${F}`;x.textAlign='left';x.fillText(String(s.no),L,cy);
+      x.fillStyle='#222';x.font=`400 ${4.2*MM}px ${F}`;let nm=s.name;while(x.measureText(nm).width>25*MM&&nm.length>1)nm=nm.slice(0,-1);x.fillText(nm,L+8*MM,cy);
+      for(let i=0;i<4;i++){
+        const bx=L+34*MM+i*(S+GAP)*MM,by=y,w=S*MM,c0=s.seg[i];
+        x.save();x.lineWidth=0.2*MM;x.strokeStyle=c0?'#aaa':'#ddd';x.setLineDash(c0?[0.9*MM,0.6*MM]:[0.3*MM,0.6*MM]);
+        if(CL.guide!==false||!c0){rrect(x,bx,by,w,w,1.2*MM);x.stroke();}x.restore();
+        if(!c0)continue;
+        const k=capKind(c0),sy=capSym(c0);
+        const num=k==='imag'?'?':String(ELEM[sy][0]);const col=k==='imag'?'#777':CAT[ELEM[sy][2]][2];
+        x.fillStyle='#222';x.textAlign='left';x.font=`700 ${S*0.2*MM}px Arial,sans-serif`;x.fillText(num,bx+S*0.1*MM,by+S*0.19*MM);
+        x.font=`900 ${S*0.5*MM}px Arial,sans-serif`;x.textAlign='left';
+        const cxm=bx+w/2,cym=by+w/2+S*0.07*MM;
+        if(k==='approx'){const a=sy[0],b=sy[1],wa=x.measureText(a).width,wb=x.measureText(b).width,sx=cxm-(wa+wb)/2;
+          x.fillStyle=col;x.fillText(a,sx,cym);x.globalAlpha=.35;x.fillText(b,sx+wa,cym);x.globalAlpha=1;}
+        else{x.fillStyle=col;x.textAlign='center';x.fillText(sy,cxm,cym);}
+      }
+      const wx=L+34*MM+4*(S+GAP)*MM-GAP*MM+5*MM;x.textAlign='left';
+      if(s.word){x.fillStyle='#222';x.font=`700 ${3.6*MM}px ${F}`;x.fillText(s.word,wx,cy-(s.mean?2*MM:0));
+        if(s.mean){x.fillStyle='#666';x.font=`400 ${3*MM}px ${F}`;x.fillText(s.mean,wx,cy+2.4*MM);}}
+      else{x.fillStyle='#999';x.font=`400 ${3*MM}px ${F}`;x.fillText('(아직 안 정함)',wx,cy);}
+      y+=(S+ROWG)*MM;
+    });
+    pages.push(c);
+  }
+  return pages;
+}
+function canvasBlob(c,type,q){return new Promise(r=>c.toBlob(r,type,q));}
+async function makePDF(pages){
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const push=d=>{const b=typeof d==='string'?enc.encode(d):d;parts.push(b);len+=b.length;};
+  const obj=(n,body)=>{offs[n]=len;push(`${n} 0 obj\n`);body();push('\nendobj\n');};
+  const imgs=[];for(const c of pages){imgs.push({w:c.width,h:c.height,data:new Uint8Array(await (await canvasBlob(c,'image/jpeg',0.95)).arrayBuffer())});}
+  const n=pages.length,W=595.28,H=841.89;
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1,()=>push('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2,()=>push(`<< /Type /Pages /Count ${n} /Kids [${imgs.map((_,i)=>(3+i*3)+' 0 R').join(' ')}] >>`));
+  imgs.forEach((im,i)=>{const p=3+i*3,ct=p+1,ix=p+2;const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(p,()=>push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${ix} 0 R >> >> /Contents ${ct} 0 R >>`));
+    obj(ct,()=>push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+    obj(ix,()=>{push(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>\nstream\n`);push(im.data);push('\nendstream');});});
+  const total=3+n*3,xref=len;
+  let x=`xref\n0 ${total}\n0000000000 65535 f \n`;for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  push(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+async function dlPDF(){const say=t=>{const m=document.getElementById('dlmsg');if(m)m.textContent=t;};say('PDF 만드는 중…');
+  const pages=await renderPages();const blob=await makePDF(pages);await clDownload('키캡라벨_인쇄.pdf',blob);}
+async function dlPNG(){const say=t=>{const m=document.getElementById('dlmsg');if(m)m.textContent=t;};say('이미지 만드는 중…');
+  const pages=await renderPages();
+  for(let i=0;i<pages.length;i++){const blob=await canvasBlob(pages[i],'image/png');await clDownload(`키캡라벨_${i+1}쪽.png`,blob);
+    if(i<pages.length-1)await new Promise(r=>setTimeout(r,600));}}
+
 function renderPrint(){
   clStop();setMode('class');
   const done=CL.students.filter(s=>s.word).length,total=CL.students.length,pages=Math.max(1,Math.ceil(total/15));
@@ -682,15 +750,18 @@ function renderPrint(){
    <p class="tag">${total}명 (번호순) · 문구 완료 ${done}명${done<total?` · ${total-done}명은 빈칸으로 나가요`:''} · A4 ${pages}장 (한 장에 15명)</p>
    <div class="row3"><label class="tag">라벨 크기 <select id="psz">${[12,13,14,15,16].map(v=>`<option ${v===(CL.sz||15)?'selected':''}>${v}</option>`).join('')}</select> mm 정사각형</label>
    <label class="tag"><input type="checkbox" id="pguide" ${CL.guide!==false?'checked':''}> 자르는 점선</label></div>
-   <div class="row3" style="margin-top:10px"><button class="big" id="dlhtml">📥 인쇄용 파일 내려받기</button><button class="ghost" id="dlcsv">📥 CSV</button><button class="ghost" id="back">← 학급 모드</button></div>
+   <div class="row3" style="margin-top:10px"><button class="big" id="dlpdf">📄 PDF로 저장</button></div>
+   <div class="row3" style="margin-top:8px"><button class="ghost" id="dlhtml">🌐 HTML 파일</button><button class="ghost" id="dlcsv">📥 CSV</button><button class="ghost" id="back">← 학급 모드</button></div>
    <p id="dlmsg" class="tag" style="min-height:20px;margin-top:6px"></p>
-   <div class="box" style="text-align:left;font-size:14px">🖨️ 내려받은 파일을 크롬에서 열면 인쇄 창이 떠요. <b>배율 '실제 크기(100%)'</b>, 용지 A4로 레이저 프린터에 인쇄하세요.<br>
+   <div class="box" style="text-align:left;font-size:14px">🖨️ <b>PDF</b>를 열어 인쇄할 때 <b>배율 '실제 크기(100%)'</b>, 용지 A4로 레이저 프린터에 인쇄하세요. ('페이지에 맞춤'은 크기가 살짝 줄어요)<br>
    📄 라벨지를 넣기 전에 <b>일반 종이에 먼저 1장</b> 인쇄해서 라벨 크기를 키캡 윗면(1.5cm)에 대 보세요.<br>
    ✂️ 학생은 자기 이름 줄의 라벨 4개를 점선대로 잘라 키캡 순서대로 붙이면 돼요.</div>
    <p class="tag" style="margin-top:12px">미리보기 (화면 크기는 실제와 달라요)</p></div>
    <div class="pview"><style>${css}</style>${body}</div>`;
   const re=()=>{CL.sz=+document.getElementById('psz').value;CL.guide=document.getElementById('pguide').checked;clSave();renderPrint();};
   ['psz','pguide'].forEach(id=>document.getElementById(id).onchange=re);
+  const anyDone=()=>{if(!CL.students.some(s=>s.word)){document.getElementById('dlmsg').textContent='아직 문구를 고른 학생이 없어요.';return false;}return true;};
+  document.getElementById('dlpdf').onclick=()=>{if(anyDone())dlPDF();};
   document.getElementById('dlhtml').onclick=()=>{if(!done){document.getElementById('dlmsg').textContent='아직 문구를 고른 학생이 없어요.';return;}clDownload('키캡라벨_인쇄.html',labelHTML(false));};
   document.getElementById('dlcsv').onclick=()=>clDownload('키캡문구.csv','﻿번호,이름,문구,뜻,원소기호\n'+CL.students.map(s=>[s.no,s.name,s.word,s.mean,s.seg.map(capSym).join(' ')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'));
   document.getElementById('back').onclick=renderClass;
