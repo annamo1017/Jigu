@@ -128,6 +128,8 @@ h2{font-size:30px;margin:4px 0 6px}
 .pview{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6mm;margin-top:8px;overflow-x:auto}.pview .page{border-bottom:2px dashed #ddd;padding-bottom:4mm;margin-bottom:6mm}
 .pickway{font:inherit;font-weight:900;font-size:20px;width:220px;padding:22px 10px;border-radius:20px;border:2px solid var(--line);background:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px}
 .pickway span{font-size:44px}.pickway small{font-size:13px;font-weight:500;color:var(--muted)}.pickway:hover{border-color:var(--accent);background:#f5f8ff}
+.cdict{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.cdw{max-height:240px;overflow-y:auto;padding:2px}
 </style>
 </head>
 <body>
@@ -596,9 +598,22 @@ function clFree(){
   const st=document.getElementById('stage');
   st.innerHTML=`<p class="tag">영어 단어나 이니셜을 입력하세요 (두 단어는 띄어쓰기)</p>
    <input class="fin" id="cfw" autocomplete="off" spellcheck="false" lang="en" placeholder="예: LIFE CAT">
-   <div id="cfres" style="margin-top:10px"></div>`;
+   <div id="cfres" style="margin-top:10px"></div>
+   <div class="cdict"><p class="tag" style="margin:0 0 6px">📖 원소기호 단어 사전 · 단어를 누르면 바로 입력돼요 · ✌️ 2칸 단어는 두 개를 합칠 수 있어요</p>
+     <div class="sugg" id="cdcats"></div><div class="dwords cdw" id="cdwords"></div></div>`;
   const inp=document.getElementById('cfw');inp.focus();
   inp.oninput=()=>{const v=toLatin(inp.value).replace(/[^a-zA-Z ]/g,'').replace(/^ +/,'').replace(/ {2,}/g,' ').slice(0,17);if(v!==inp.value)inp.value=v;clFreeOpts(v.trim());};
+  clDict(0);
+}
+function clDict(ci){
+  const D=dictCats();const cats=document.getElementById('cdcats');if(!cats)return;
+  cats.innerHTML=D.map((c,i)=>`<button class="ghost dc${i===ci?' on':''}" data-i="${i}">${c[0]} ${c[1].length}</button>`).join('');
+  cats.querySelectorAll('.dc').forEach(b=>b.onclick=()=>clDict(+b.dataset.i));
+  const box=document.getElementById('cdwords');
+  box.innerHTML=D[ci][1].map(x=>`<button class="dw" data-w="${x[0]}"><b>${x[0]}</b><span>${x[1]}</span><small>${x[2].join('·')}</small></button>`).join('');
+  box.querySelectorAll('.dw').forEach(b=>b.onclick=()=>{const inp=document.getElementById('cfw');const cur=inp.value.trim();
+    const v=(D[ci][2]&&cur&&!cur.includes(' ')&&segsOf(cur,4).some(s=>s.length<=2))?cur+' '+b.dataset.w:b.dataset.w;
+    inp.value=v;clFreeOpts(v);inp.scrollIntoView({behavior:'smooth',block:'center'});});
 }
 function clFreeOpts(w){
   const box=document.getElementById('cfres');if(!w){CL.freeOpts=null;box.innerHTML='';return;}
