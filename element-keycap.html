@@ -147,6 +147,7 @@ h2{font-size:30px;margin:4px 0 6px}
 .picbar .picx{display:inline-flex;align-items:center;gap:3px}
 .igroup{grid-column:1/-1}
 .mini .emj{font-size:20px;line-height:1}
+.xmini{display:flex;gap:4px}.xmini span{width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;position:relative;line-height:1}.xmini span small{font-size:9px;font-weight:700;position:absolute;top:2px;left:4px;color:#222}
 </style>
 </head>
 <body>
@@ -712,16 +713,42 @@ function clAssign(word,mean,seg,msg,final){
     ${room>0?`<div class="ipal"><p class="tag" style="margin:0 0 6px">⭐ 남은 ${room}칸을 그림으로 채울 수 있어요 (${Object.keys(ICONS).length}가지)</p><div class="ipscroll">${Object.keys(ICONS).map(n=>`<button class="ibtn" data-ic="${n}" title="${ICONS[n][2]}">${iconSVG(n,30)}<small>${ICONS[n][2]}</small></button>`).join('')}</div></div>`:''}
     ${seg.some(c=>c[0]==='@')?`<button class="ghost" id="rmIcon">↩ 그림 칸 하나 지우기</button>`:''}
     <div class="row3">${room>0&&!final&&fitWords(room,word).length&&!seg.some(c=>c[0]==='@')?`<button class="big alt" id="addP">✌️ 남은 ${room}칸 짝꿍 단어 뽑기</button>`:''}
+    <button class="ghost" id="toX4">➕ 옆·아랫면 4칸 꾸미기</button>
     <button class="big" id="nextSt">${CL.editing?'✅ 수정 완료 · 현황표로':'다음 학생 →'}</button></div>`;
   const ap=document.getElementById('addP');if(ap)ap.onclick=()=>clPicker(fitWords(room,word).map(x=>({x,star:false})),'✌️ 짝꿍 단어',room);
   st.querySelectorAll('.ibtn').forEach(b=>b.onclick=()=>clAssign(word,mean,seg.concat('@'+b.dataset.ic),'⭐ 그림 칸을 넣었어요!',final));
   const rm=document.getElementById('rmIcon');if(rm)rm.onclick=()=>{const k=seg.map(c=>c[0]==='@').lastIndexOf(true);const ns=seg.slice();ns.splice(k,1);clAssign(word,mean,ns,'↩ 그림 칸을 지웠어요',final);};
   document.getElementById('nextSt').onclick=()=>{if(CL.editing){CL.editing=false;renderClassTable();}else renderClass();};
+  document.getElementById('toX4').onclick=()=>{const ed=CL.editing;CL.editing=false;clExtra(CL.cur,ed?renderClassTable:renderClass);};
+}
+function clExtra(i,back){
+  CL.cur=i;const s=CL.students[i];s.extra=s.extra||[];CL.xtyped=[];CL.xicons=[];
+  const view=()=>{
+    const ex=(CL.xbase||[]).concat(CL.xtyped,CL.xicons).slice(0,4);CL.xpreview=ex;
+    document.getElementById('xprev').innerHTML=`<div class="mini xmini">${miniCaps2(ex)}</div>`;
+  };
+  app.innerHTML=`<div class="center"><p class="q">➕ ${esc(s.no+'번 '+s.name)} 옆·아랫면 4칸</p>
+    <p class="tag">윗면: <b>${esc(s.word||'없음')}</b> · 남는 라벨 4칸에 그림, 이모티콘, 원소기호를 넣어 키캡 옆면이나 아랫면에 붙여요</p>
+    <div class="mini xmini" style="justify-content:center;margin:8px 0">${miniCaps2(s.seg)}</div>
+    <p style="font-weight:700;margin:12px 0 4px">옆·아랫면 4칸 미리보기</p><div id="xprev" style="display:flex;justify-content:center"></div>
+    <div class="row3" style="margin:8px 0"><button class="ghost" id="xsame">📋 윗면 문구 한 번 더</button><button class="ghost" id="xclear">🗑 비우기</button></div>
+    <input class="fin" id="xin" autocomplete="off" spellcheck="false" placeholder="단어·이모티콘 입력 (예: HI 😊)">
+    <div class="ipal" style="margin-top:10px"><p class="tag" style="margin:0 0 6px">🎨 그림 ${Object.keys(ICONS).length}가지 · 누르면 추가</p><div class="ipscroll">${Object.keys(ICONS).map(n=>`<button class="ibtn" data-ic="${n}">${iconSVG(n,30)}<small>${ICONS[n][2]}</small></button>`).join('')}</div></div>
+    <div class="row3"><button class="big" id="xdone">✅ 저장</button><button class="ghost" id="xback">← 취소</button></div></div>`;
+  CL.xbase=s.extra.slice();view();
+  const inp=document.getElementById('xin');
+  const typed=()=>{const P=parseRaw(inp.value);let out=[];for(const p of P.parts){if(p.t==='e')out.push('%'+p.c);else{const sg=segsOf(p.s,4);out=out.concat(sg.length?sg[0]:(fuzzySegs(p.s)[0]||{seg:[]}).seg);}}CL.xtyped=out;view();};
+  inp.oninput=e=>{if(!e.isComposing)typed();};inp.addEventListener('compositionend',()=>setTimeout(typed,0));
+  document.getElementById('xsame').onclick=()=>{CL.xbase=s.seg.slice();CL.xtyped=[];CL.xicons=[];inp.value='';view();};
+  document.getElementById('xclear').onclick=()=>{CL.xbase=[];CL.xtyped=[];CL.xicons=[];inp.value='';view();};
+  app.querySelectorAll('.ibtn').forEach(b=>b.onclick=()=>{if(CL.xpreview.length>=4)return;CL.xicons.push('@'+b.dataset.ic);view();});
+  document.getElementById('xdone').onclick=()=>{s.extra=CL.xpreview.slice(0,4);clSave();(back||renderClassTable)();};
+  document.getElementById('xback').onclick=()=>(back||renderClassTable)();
 }
 function renderClassTable(){
   clStop();setMode('class');
-  const rows=CL.students.map((s,i)=>`<tr><td>${s.no}</td><td>${esc(s.name)}</td><td><b>${esc(s.word||'-')}</b></td><td><div class="mini">${s.seg.length?miniCaps2(s.seg):''}</div></td>
-    <td style="white-space:nowrap">${s.word&&s.seg.length<4?`<button class="ghost sm" data-ic="${i}">⭐ 그림</button>`:''}<button class="ghost sm" data-e="${i}">✏️ 수정</button><button class="ghost sm" data-r="${i}">🎲</button><button class="ghost sm" data-c="${i}">✕</button></td></tr>`).join('');
+  const rows=CL.students.map((s,i)=>`<tr><td>${s.no}</td><td>${esc(s.name)}</td><td><b>${esc(s.word||'-')}</b></td><td><div class="mini">${s.seg.length?miniCaps2(s.seg):''}</div>${(s.extra||[]).length?`<div class="mini" style="margin-top:3px;opacity:.85">${miniCaps2(s.extra)}</div>`:''}</td>
+    <td style="white-space:nowrap">${s.word&&s.seg.length<4?`<button class="ghost sm" data-ic="${i}">⭐ 그림</button>`:''}<button class="ghost sm" data-e="${i}">✏️ 수정</button><button class="ghost sm" data-x4="${i}">➕ 4칸</button><button class="ghost sm" data-r="${i}">🎲</button><button class="ghost sm" data-c="${i}">✕</button></td></tr>`).join('');
   CL.editing=false;
   app.innerHTML=`${classBar()}<div class="center"><p class="q">📋 ${esc(className())} 현황표</p><p class="tag">⭐ 빈칸에 그림 넣기 · ✏️ 수정: 단어 사전에서 고르거나 직접 입력 · 🎲 다시 뽑기(30초) · ✕ 비우기</p></div>
    <div style="overflow-x:auto"><table class="ctab"><tr><th>번호</th><th>이름</th><th>문구</th><th>키캡</th><th></th></tr>${rows}</table></div>
@@ -730,13 +757,14 @@ function renderClassTable(){
     app.innerHTML=`<div class="center"><p class="q">✏️ ${esc(s.no+'번 '+s.name)} 문구 수정</p><p class="tag">지금 문구: <b>${esc(s.word||'없음')}</b> · 아래 단어 사전에서 고르거나 직접 입력하세요 (시간 제한 없음)</p><div id="stage"></div><button class="ghost" id="back2">← 취소하고 현황표로</button></div>`;
     clFree();if(s.word){CL.picons=s.seg.filter(c=>c[0]==='@').map(c=>c.slice(1));const hasEl=s.seg.some(c=>c[0]!=='@');const inp=document.getElementById('cfw');inp.value=hasEl?s.word:'';clFreeOpts(inp.value);}document.getElementById('back2').onclick=()=>{CL.editing=false;renderClassTable();};});
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>startStudent(+b.dataset.r));
+  app.querySelectorAll('[data-x4]').forEach(b=>b.onclick=()=>clExtra(+b.dataset.x4));
   app.querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{CL.cur=+b.dataset.ic;CL.editing=true;const s=CL.students[CL.cur];
     app.innerHTML=`<div class="center"><p class="q">⭐ ${esc(s.no+'번 '+s.name)} 그림 칸 넣기</p><div id="stage"></div><button class="ghost" id="back2">← 현황표로</button></div>`;
     clAssign(s.word,s.mean,s.seg,'남은 칸에 넣을 그림을 골라요',true);document.getElementById('back2').onclick=()=>{CL.editing=false;renderClassTable();};});
   app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{Object.assign(CL.students[+b.dataset.c],{word:'',seg:[],mean:''});clSave();renderClassTable();});
   bindClassBar(renderClassTable);
   document.getElementById('back').onclick=renderClass;document.getElementById('pr').onclick=renderPrint;
-  document.getElementById('csv').onclick=()=>clDownload('키캡문구.csv','﻿번호,이름,문구,뜻,원소기호\n'+CL.students.map(s=>[s.no,s.name,s.word,s.mean,s.seg.map(capSym).join(' ')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'csv');
+  document.getElementById('csv').onclick=()=>clDownload('키캡문구.csv','﻿번호,이름,문구,뜻,원소기호,추가4칸\n'+CL.students.map(s=>[s.no,s.name,s.word,s.mean,s.seg.map(capSym).join(' '),(s.extra||[]).map(capSym).join(' ')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'csv');
 }
 async function clDownload(filename,data){
   const msgEl=document.getElementById('dlmsg');const say=t=>{if(msgEl)msgEl.textContent=t;};
@@ -761,7 +789,7 @@ async function clDownload(filename,data){
     say('📥 저장을 시작했어요. 다운로드 폴더에 없으면 "🖨️ 바로 인쇄"를 쓰거나, "📋 목록 복사"를 눌러 Claude 채팅에 붙여 주세요.');
   }catch(e){say('이 화면에서는 파일 저장이 안 돼요. "🖨️ 바로 인쇄"를 쓰거나 "📋 목록 복사"를 눌러 Claude 채팅에 붙여 주세요.');}
 }
-function classTSV(){return '번호\t이름\t문구\t뜻\t원소기호\n'+CL.students.slice().sort((a,b)=>a.no-b.no).map(s=>[s.no,s.name,s.word,s.mean,s.seg.join(' ')].join('\t')).join('\n');}
+function classTSV(){return '번호\t이름\t문구\t뜻\t원소기호\t추가4칸\n'+CL.students.slice().sort((a,b)=>a.no-b.no).map(s=>[s.no,s.name,s.word,s.mean,s.seg.join(' '),(s.extra||[]).join(' ')].join('\t')).join('\n');}
 async function copyList(){const m=document.getElementById('dlmsg');
   try{await navigator.clipboard.writeText(classTSV());if(m)m.textContent='📋 복사했어요! Claude 채팅에 붙여 넣으면 인쇄용 PDF를 만들어 드려요.';}
   catch(e){const ta=document.getElementById('tsvBox');if(ta){ta.style.display='block';ta.value=classTSV();ta.select();}if(m)m.textContent='자동 복사가 막혔어요. 아래 칸의 내용을 Ctrl+C로 복사해 채팅에 붙여 주세요.';}}
@@ -781,22 +809,23 @@ function labelHTML(forPreview){
     const el=ELEM[sy],col=CAT[el[2]][2];
     const sym=k==='approx'?`${sy[0]}<span style="opacity:.35">${sy[1]}</span>`:sy;
     return `<div class="lb"><span class="n">${el[0]}</span><span class="s" style="color:${col}">${sym}</span></div>`;};
-  const row=s=>`<div class="row"><div class="who"><b>${esc(s.no)}</b> ${esc(s.name)}</div><div class="caps">${[0,1,2,3].map(i=>lab(s.seg[i])).join('')}</div><div class="wd">${s.word?`<b>${esc(s.word)}</b><br>${esc(s.mean||'')}`:'(아직 안 정함)'}</div></div>`;
-  let pages='';for(let i=0;i<list.length;i+=15){pages+=`<section class="page"><div class="hd">원소기호 키캡 라벨 · ${esc(className())} · ${i/15+1}쪽 · 실제 크기(100%)로 인쇄 · 점선을 따라 잘라 키캡 윗면에 붙이세요</div>${list.slice(i,i+15).map(row).join('')}</section>`;}
+  const row=s=>`<div class="row"><div class="who"><div><b>${esc(s.no)}</b> ${esc(s.name)}</div><div class="wd">${s.word?esc(s.word):'(아직 안 정함)'}</div></div><div class="caps">${[0,1,2,3].map(i=>lab(s.seg[i])).join('')}</div><div class="caps ex">${[0,1,2,3].map(i=>lab((s.extra||[])[i])).join('')}</div></div>`;
+  let pages='';for(let i=0;i<list.length;i+=15){pages+=`<section class="page"><div class="hd">원소기호 키캡 라벨 · ${esc(className())} · ${i/15+1}쪽 · 실제 크기(100%)로 인쇄 · 점선을 따라 잘라 앞 4칸은 키캡 윗면, 뒤 4칸은 옆·아랫면에 붙이세요</div>${list.slice(i,i+15).map(row).join('')}</section>`;}
   const css=(forPreview?'':`@page{size:A4;margin:8mm 10mm}*{box-sizing:border-box}body{margin:0}`)+
 `${p}.page{font-family:Arial,"Malgun Gothic",sans-serif;break-after:page;width:190mm}
 ${p}.page:last-child{break-after:auto}
 ${p}.hd{font-size:2.8mm;color:#888;margin:0 0 3mm}
 ${p}.row{display:flex;align-items:center;height:${S}mm;margin-bottom:${ROWG}mm}
-${p}.who{width:34mm;font-size:4.2mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#222}
+${p}.who{width:34mm;font-size:4.2mm;white-space:nowrap;overflow:hidden;color:#222;line-height:1.25}
+${p}.who>div{overflow:hidden;text-overflow:ellipsis}
+${p}.caps.ex{margin-left:4mm}
 ${p}.who b{display:inline-block;width:8mm;color:#555}
 ${p}.caps{display:flex;gap:${GAP}mm}
 ${p}.lb{box-sizing:border-box;width:${S}mm;height:${S}mm;border-radius:1.2mm;${CL.guide!==false?'border:0.2mm dashed #aaa;':''}position:relative;display:flex;align-items:center;justify-content:center}
 ${p}.lb .n{position:absolute;top:${(S*0.08).toFixed(2)}mm;left:${(S*0.1).toFixed(2)}mm;font-size:${(S*0.2).toFixed(2)}mm;font-weight:700;color:#222}
 ${p}.lb .s{font-size:${(S*0.5).toFixed(2)}mm;font-weight:900;margin-top:${(S*0.1).toFixed(2)}mm;letter-spacing:-.02em}
 ${p}.lb.empty{border:0.2mm dotted #ddd}
-${p}.wd{margin-left:5mm;font-size:3mm;color:#666;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
-${p}.wd b{font-size:3.6mm;color:#222;letter-spacing:.3mm}`;
+${p}.wd{font-size:3mm;color:#666;padding-left:8mm}`;
   const body=pages;
   if(forPreview)return {css,body};
   return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>원소기호 키캡 라벨</title><style>${css}</style></head><body>${body}<script>setTimeout(()=>window.print(),400)<\/script></body></html>`;
@@ -813,20 +842,21 @@ async function renderPages(){
     const c=document.createElement('canvas');c.width=Math.round(210*MM);c.height=Math.round(297*MM);
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.textBaseline='middle';
     const L=10*MM;let y=8*MM;
-    x.fillStyle='#888';x.font=`${2.8*MM}px ${F}`;x.fillText(`원소기호 키캡 라벨 · ${className()} · ${pi+1}쪽 · 실제 크기(100%)로 인쇄 · 점선을 따라 잘라 키캡 윗면에 붙이세요`,L,y+1.4*MM);
+    x.fillStyle='#888';x.font=`${2.8*MM}px ${F}`;x.fillText(`원소기호 키캡 라벨 · ${className()} · ${pi+1}쪽 · 실제 크기(100%)로 인쇄 · 앞 4칸은 키캡 윗면, 뒤 4칸은 옆·아랫면에 붙이세요`,L,y+1.4*MM);
     y+=5.8*MM;
     list.slice(pi*15,pi*15+15).forEach(s=>{
       const cy=y+S*MM/2;
-      x.fillStyle='#555';x.font=`700 ${4.2*MM}px ${F}`;x.textAlign='left';x.fillText(String(s.no),L,cy);
-      x.fillStyle='#222';x.font=`400 ${4.2*MM}px ${F}`;let nm=s.name;while(x.measureText(nm).width>25*MM&&nm.length>1)nm=nm.slice(0,-1);x.fillText(nm,L+8*MM,cy);
-      for(let i=0;i<4;i++){
-        const bx=L+34*MM+i*(S+GAP)*MM,by=y,w=S*MM,c0=s.seg[i];
+      x.textBaseline='middle';
+      x.fillStyle='#555';x.font=`700 ${4.2*MM}px ${F}`;x.textAlign='left';x.fillText(String(s.no),L,cy-2*MM);
+      x.fillStyle='#222';x.font=`400 ${4.2*MM}px ${F}`;let nm=s.name;while(x.measureText(nm).width>25*MM&&nm.length>1)nm=nm.slice(0,-1);x.fillText(nm,L+8*MM,cy-2*MM);
+      x.fillStyle=s.word?'#666':'#999';x.font=`400 ${3*MM}px ${F}`;let wd=s.word||'(아직 안 정함)';while(x.measureText(wd).width>25*MM&&wd.length>1)wd=wd.slice(0,-1);x.fillText(wd,L+8*MM,cy+2.6*MM);
+      const drawCap=(c0,bx,by)=>{const w=S*MM;
         x.save();x.lineWidth=0.2*MM;x.strokeStyle=c0?'#aaa':'#ddd';x.setLineDash(c0?[0.9*MM,0.6*MM]:[0.3*MM,0.6*MM]);
         if(CL.guide!==false||!c0){rrect(x,bx,by,w,w,1.2*MM);x.stroke();}x.restore();
-        if(!c0)continue;
+        if(!c0)return;
         const k=capKind(c0),sy=capSym(c0);
-        if(k==='emoji'){x.save();x.textAlign='center';x.textBaseline='middle';x.font=`${S*0.62*MM}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;x.fillText(sy.slice(1),bx+w/2,by+w/2+S*0.03*MM);x.restore();continue;}
-        if(k==='icon'){const d=ICONS[sy.slice(1)]||ICONS.star;const sc=w*0.62/24;x.save();x.translate(bx+(w-24*sc)/2,by+(w-24*sc)/2);x.scale(sc,sc);x.fillStyle=d[1];x.fill(new Path2D(d[0]),d[3]||'nonzero');x.restore();continue;}
+        if(k==='emoji'){x.save();x.textAlign='center';x.textBaseline='middle';x.font=`${S*0.62*MM}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;x.fillText(sy.slice(1),bx+w/2,by+w/2+S*0.03*MM);x.restore();return;}
+        if(k==='icon'){const d=ICONS[sy.slice(1)]||ICONS.star;const sc=w*0.62/24;x.save();x.translate(bx+(w-24*sc)/2,by+(w-24*sc)/2);x.scale(sc,sc);x.fillStyle=d[1];x.fill(new Path2D(d[0]),d[3]||'nonzero');x.restore();return;}
         const num=k==='imag'?'?':String(ELEM[sy][0]);const col=k==='imag'?'#777':CAT[ELEM[sy][2]][2];
         x.fillStyle='#222';x.textAlign='left';x.font=`700 ${S*0.2*MM}px Arial,sans-serif`;x.fillText(num,bx+S*0.1*MM,by+S*0.19*MM);
         x.font=`900 ${S*0.5*MM}px Arial,sans-serif`;x.textAlign='left';
@@ -834,11 +864,10 @@ async function renderPages(){
         if(k==='approx'){const a=sy[0],b=sy[1],wa=x.measureText(a).width,wb=x.measureText(b).width,sx=cxm-(wa+wb)/2;
           x.fillStyle=col;x.fillText(a,sx,cym);x.globalAlpha=.35;x.fillText(b,sx+wa,cym);x.globalAlpha=1;}
         else{x.fillStyle=col;x.textAlign='center';x.fillText(sy,cxm,cym);}
-      }
-      const wx=L+34*MM+4*(S+GAP)*MM-GAP*MM+5*MM;x.textAlign='left';
-      if(s.word){x.fillStyle='#222';x.font=`700 ${3.6*MM}px ${F}`;x.fillText(s.word,wx,cy-(s.mean?2*MM:0));
-        if(s.mean){x.fillStyle='#666';x.font=`400 ${3*MM}px ${F}`;x.fillText(s.mean,wx,cy+2.4*MM);}}
-      else{x.fillStyle='#999';x.font=`400 ${3*MM}px ${F}`;x.fillText('(아직 안 정함)',wx,cy);}
+      };
+      for(let i=0;i<4;i++)drawCap(s.seg[i],L+34*MM+i*(S+GAP)*MM,y);
+      const ex0=L+34*MM+4*(S+GAP)*MM+4*MM;
+      for(let i=0;i<4;i++)drawCap((s.extra||[])[i],ex0+i*(S+GAP)*MM,y);
       y+=(S+ROWG)*MM;
     });
     pages.push(c);
@@ -900,7 +929,7 @@ function renderPrint(){
   document.getElementById('dlpng').onclick=()=>{if(anyDone())dlPNG().catch(e=>{document.getElementById('dlmsg').textContent='이미지를 만들지 못했어요. ('+(e&&e.message||e)+')';});};
   document.getElementById('prnow').onclick=()=>{if(anyDone())printNow();};
   document.getElementById('dlhtml').onclick=()=>{if(!done){document.getElementById('dlmsg').textContent='아직 문구를 고른 학생이 없어요.';return;}clDownload('키캡라벨_인쇄.html',labelHTML(false));};
-  document.getElementById('dlcsv').onclick=()=>clDownload('키캡문구.csv','﻿번호,이름,문구,뜻,원소기호\n'+CL.students.map(s=>[s.no,s.name,s.word,s.mean,s.seg.map(capSym).join(' ')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'));
+  document.getElementById('dlcsv').onclick=()=>clDownload('키캡문구.csv','﻿번호,이름,문구,뜻,원소기호,추가4칸\n'+CL.students.map(s=>[s.no,s.name,s.word,s.mean,s.seg.map(capSym).join(' '),(s.extra||[]).map(capSym).join(' ')].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'));
   document.getElementById('back').onclick=renderClass;
 }
 
