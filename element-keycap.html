@@ -138,6 +138,10 @@ h2{font-size:30px;margin:4px 0 6px}
 .ctab .mini{display:flex;gap:3px}
 .ctab .mini span{width:34px;height:34px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;position:relative;line-height:1}
 .ctab .mini span small{font-size:8px;font-weight:700;position:absolute;top:2px;left:3px;color:#222}
+.ipal{margin:6px auto 10px;max-width:520px;padding:10px;border:1px dashed #e0d6b8;border-radius:14px;background:#fffbef}
+.ibtn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 6px 3px;margin:3px;cursor:pointer;display:inline-flex;flex-direction:column;align-items:center}
+.ibtn small{font-size:11px;color:var(--muted)}.ibtn:hover{border-color:var(--accent)}
+.cap.el svg{margin:auto}
 </style>
 </head>
 <body>
@@ -260,11 +264,12 @@ function renderMake(custom){
   for(let i=0;i<4;i++){
     const sym=seg[i];
     if(sym){const k=capKind(sym),s=capSym(sym);
+      if(k==='icon'){caps+=`<div class="cap el" style="background:${KEYCAPS[i]}">${iconSVG(s.slice(1),48)}</div>`;continue;}
       if(k==='imag')caps+=`<div class="cap el${split&&i===split?' gap':''}" style="background:${KEYCAPS[i]};border:3px dashed #9a958a"><span class="no">?</span><span class="sym">${s}</span></div>`;
       else{const el=ELEM[s];caps+=`<div class="cap el${split&&i===split?' gap':''}" style="background:${KEYCAPS[i]};color:${CAT[el[2]][2]}"><span class="no">${el[0]}</span><span class="sym">${k==='approx'?s[0]+'<span style="font-size:22px;opacity:.4">'+s[1]+'</span>':s}</span></div>`;}}
     else caps+=`<div class="cap el" style="background:${KEYCAPS[i]}"><span class="sym" style="font-size:30px">${t[0]}</span></div>`;
   }
-  const real=seg.filter(c=>capKind(c)!=='imag').map(capSym);
+  const real=seg.filter(c=>capKind(c)==='exact'||capKind(c)==='approx').map(capSym);
 const sum=real.reduce((s,e)=>s+ELEM[e][0],0);
   const cats=[...new Set(real.map(e=>ELEM[e][2]))];
   const hasA=seg.some(c=>capKind(c)==='approx'),hasI=seg.some(c=>capKind(c)==='imag');
@@ -395,7 +400,19 @@ function miniCaps(seg){return seg.map(e=>`<span style="background:${CAT[ELEM[e][
 const BYFIRST={};SYMS.filter(s=>s.length===2).forEach(s=>{const f=s[0].toLowerCase();(BYFIRST[f]=BYFIRST[f]||[]).push(s);});
 Object.values(BYFIRST).forEach(a=>a.sort((x,y)=>pen(x)-pen(y)||ELEM[x][0]-ELEM[y][0]));
 function capSym(c){return c.replace(/[~?]$/,'');}
-function capKind(c){return c.endsWith('~')?'approx':(c.endsWith('?')?'imag':'exact');}
+const ICONS={
+ star:['M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z','#e8a400','별'],
+ moon:['M15.5 2.5A9.5 9.5 0 1 0 21.5 17 8 8 0 0 1 15.5 2.5z','#6a4fc4','달'],
+ cloud:['M7 19h10.5a4.5 4.5 0 0 0 .8-8.9A6 6 0 0 0 6.6 9.1 5 5 0 0 0 7 19z','#4a8fd8','구름'],
+ heart:['M12 21s-7.5-4.6-9.6-9.1C.9 8.5 3 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 3 1.5-1.9 3.1-3 5.2-3 3.8 0 5.9 4 4.4 7.4C19.5 16.4 12 21 12 21z','#e0457b','하트'],
+ sun:['M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 0h2v4h-2zM11 20h2v4h-2zM0 11h4v2H0zM20 11h4v2h-4zM3.5 4.9l1.4-1.4 2.8 2.8-1.4 1.4zM16.3 17.7l1.4-1.4 2.8 2.8-1.4 1.4zM3.5 19.1l2.8-2.8 1.4 1.4-2.8 2.8zM16.3 6.3l2.8-2.8 1.4 1.4-2.8 2.8z','#f08c00','해'],
+ bolt:['M13 2L4 14h6l-1 8 9-12h-6z','#e8a400','번개'],
+ drop:['M12 2s7 7.6 7 12.5A7 7 0 0 1 5 14.5C5 9.6 12 2 12 2z','#2f6fde','물방울'],
+ note:['M9 3v11.3A3.5 3.5 0 1 0 11 17.5V8h7V3z','#333','음표'],
+ smile:['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM15.5 8a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM7 13.5h10a5 5 0 0 1-10 0z','#e8a400','스마일']
+};
+function iconSVG(n,size){const d=ICONS[n]||ICONS.star;return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" style="display:block"><path d="${d[0]}" fill="${d[1]}" fill-rule="evenodd"/></svg>`;}
+function capKind(c){return c[0]==='@'?'icon':c.endsWith('~')?'approx':(c.endsWith('?')?'imag':'exact');}
 function fuzzySegs(w){
   w=w.toLowerCase();const out=[];
   (function go(i,acc,cost){
@@ -407,13 +424,13 @@ function fuzzySegs(w){
   })(0,[],0);
   const seen=new Set();return out.sort((a,b)=>a.cost-b.cost||b.seg.length-a.seg.length).filter(o=>{const k=o.seg.join('|');if(seen.has(k))return false;seen.add(k);return true;});
 }
-function capStyle(c){const k=capKind(c),s=capSym(c);if(k==='imag')return 'background:#fff;border:2px dashed #b9b4a8';return `background:${CAT[ELEM[s][2]][1]};color:${CAT[ELEM[s][2]][2]}`;}
-function capInner(c,small){const k=capKind(c),s=capSym(c);
+function capStyle(c){const k=capKind(c),s=capSym(c);if(k==='icon')return 'background:#fff;border:1px solid #e4e2dc';if(k==='imag')return 'background:#fff;border:2px dashed #b9b4a8';return `background:${CAT[ELEM[s][2]][1]};color:${CAT[ELEM[s][2]][2]}`;}
+function capInner(c,small){const k=capKind(c),s=capSym(c);if(k==='icon')return iconSVG(s.slice(1),22);
   if(k==='imag')return `<small>?</small>${s}`;
   if(k==='approx')return `<small>${ELEM[s][0]}</small>${s[0]}<i style="font-style:normal;opacity:.35">${s[1]}</i>`;
   return `<small>${ELEM[s][0]}</small>${s}`;}
 function miniCaps2(seg){return seg.map(c=>`<span style="${capStyle(c)}">${capInner(c)}</span>`).join('')+'<span style="background:#f3f1ec;opacity:.5"></span>'.repeat(Math.max(0,4-seg.length));}
-function capDesc(c){const k=capKind(c),s=capSym(c);if(k==='imag')return `상상 원소 ${s}`;if(k==='approx')return `${ELEM[s][1]}(${s[0]}로 읽기)`;return ELEM[s][1];}
+function capDesc(c){const k=capKind(c),s=capSym(c);if(k==='icon')return '그림 '+ICONS[s.slice(1)][2];if(k==='imag')return `상상 원소 ${s}`;if(k==='approx')return `${ELEM[s][1]}(${s[0]}로 읽기)`;return ELEM[s][1];}
 function showFree(w){
   const box=document.getElementById('fres');
   w=(w||'').trim();
@@ -658,29 +675,36 @@ function clFreeOpts(w){
 function clAssign(word,mean,seg,msg,final){
   clStop();CL.phase='done';const s=CL.students[CL.cur];Object.assign(s,{word,mean,seg});clSave();
   const room=4-seg.length;
-  const caps=seg.map((c,i)=>{const k=capKind(c),sy=capSym(c);if(k==='imag')return `<div class="cap el" style="background:${KEYCAPS[i]};border:3px dashed #9a958a"><span class="no">?</span><span class="sym">${sy}</span></div>`;
+  const caps=seg.map((c,i)=>{const k=capKind(c),sy=capSym(c);if(k==='icon')return `<div class="cap el" style="background:${KEYCAPS[i]}">${iconSVG(sy.slice(1),48)}</div>`;if(k==='imag')return `<div class="cap el" style="background:${KEYCAPS[i]};border:3px dashed #9a958a"><span class="no">?</span><span class="sym">${sy}</span></div>`;
     const el=ELEM[sy];return `<div class="cap el" style="background:${KEYCAPS[i]};color:${CAT[el[2]][2]}"><span class="no">${el[0]}</span><span class="sym">${k==='approx'?sy[0]+'<span style="font-size:22px;opacity:.4">'+sy[1]+'</span>':sy}</span></div>`;}).join('')+
     Array.from({length:room},(_,j)=>`<div class="cap el" style="background:${KEYCAPS[seg.length+j]}"></div>`).join('');
   const st=document.getElementById('stage');
   st.innerHTML=`<p class="verdict-ok pop">${msg}</p><h2 style="letter-spacing:3px;margin:4px 0">${esc(word)}</h2>${mean?`<div class="tag">${esc(mean)}</div>`:''}
     <div class="keyring">${caps}</div>
-    <div class="row3">${room>0&&!final&&fitWords(room,word).length?`<button class="big alt" id="addP">✌️ 남은 ${room}칸 짝꿍 단어 뽑기</button>`:''}
+    ${room>0?`<div class="ipal"><p class="tag" style="margin:0 0 6px">⭐ 남은 ${room}칸을 그림으로 채울 수 있어요</p>${Object.keys(ICONS).map(n=>`<button class="ibtn" data-ic="${n}" title="${ICONS[n][2]}">${iconSVG(n,30)}<small>${ICONS[n][2]}</small></button>`).join('')}</div>`:''}
+    ${seg.some(c=>c[0]==='@')?`<button class="ghost" id="rmIcon">↩ 그림 칸 하나 지우기</button>`:''}
+    <div class="row3">${room>0&&!final&&fitWords(room,word).length&&!seg.some(c=>c[0]==='@')?`<button class="big alt" id="addP">✌️ 남은 ${room}칸 짝꿍 단어 뽑기</button>`:''}
     <button class="big" id="nextSt">${CL.editing?'✅ 수정 완료 · 현황표로':'다음 학생 →'}</button></div>`;
   const ap=document.getElementById('addP');if(ap)ap.onclick=()=>clPicker(fitWords(room,word).map(x=>({x,star:false})),'✌️ 짝꿍 단어',room);
+  st.querySelectorAll('.ibtn').forEach(b=>b.onclick=()=>clAssign(word,mean,seg.concat('@'+b.dataset.ic),'⭐ 그림 칸을 넣었어요!',final));
+  const rm=document.getElementById('rmIcon');if(rm)rm.onclick=()=>{const k=seg.map(c=>c[0]==='@').lastIndexOf(true);const ns=seg.slice();ns.splice(k,1);clAssign(word,mean,ns,'↩ 그림 칸을 지웠어요',final);};
   document.getElementById('nextSt').onclick=()=>{if(CL.editing){CL.editing=false;renderClassTable();}else renderClass();};
 }
 function renderClassTable(){
   clStop();setMode('class');
   const rows=CL.students.map((s,i)=>`<tr><td>${s.no}</td><td>${esc(s.name)}</td><td><b>${esc(s.word||'-')}</b></td><td><div class="mini">${s.seg.length?miniCaps2(s.seg):''}</div></td>
-    <td style="white-space:nowrap"><button class="ghost sm" data-e="${i}">✏️ 수정</button><button class="ghost sm" data-r="${i}">🎲</button><button class="ghost sm" data-c="${i}">✕</button></td></tr>`).join('');
+    <td style="white-space:nowrap">${s.word&&s.seg.length<4?`<button class="ghost sm" data-ic="${i}">⭐ 그림</button>`:''}<button class="ghost sm" data-e="${i}">✏️ 수정</button><button class="ghost sm" data-r="${i}">🎲</button><button class="ghost sm" data-c="${i}">✕</button></td></tr>`).join('');
   CL.editing=false;
-  app.innerHTML=`${classBar()}<div class="center"><p class="q">📋 ${esc(className())} 현황표</p><p class="tag">✏️ 수정: 단어 사전에서 고르거나 직접 입력 · 🎲 다시 뽑기(30초) · ✕ 비우기</p></div>
+  app.innerHTML=`${classBar()}<div class="center"><p class="q">📋 ${esc(className())} 현황표</p><p class="tag">⭐ 빈칸에 그림 넣기 · ✏️ 수정: 단어 사전에서 고르거나 직접 입력 · 🎲 다시 뽑기(30초) · ✕ 비우기</p></div>
    <div style="overflow-x:auto"><table class="ctab"><tr><th>번호</th><th>이름</th><th>문구</th><th>키캡</th><th></th></tr>${rows}</table></div>
    <div class="center" style="margin-top:14px"><button class="ghost" id="back">← 학급 모드</button><button class="ghost" id="csv">📥 CSV 저장</button><button class="big" id="pr">🖨️ 인쇄 파일 만들기</button></div>`;
   app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{CL.cur=+b.dataset.e;CL.editing=true;const s=CL.students[CL.cur];
     app.innerHTML=`<div class="center"><p class="q">✏️ ${esc(s.no+'번 '+s.name)} 문구 수정</p><p class="tag">지금 문구: <b>${esc(s.word||'없음')}</b> · 아래 단어 사전에서 고르거나 직접 입력하세요 (시간 제한 없음)</p><div id="stage"></div><button class="ghost" id="back2">← 취소하고 현황표로</button></div>`;
     clFree();if(s.word){const inp=document.getElementById('cfw');inp.value=s.word;clFreeOpts(s.word);}document.getElementById('back2').onclick=()=>{CL.editing=false;renderClassTable();};});
   app.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>startStudent(+b.dataset.r));
+  app.querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{CL.cur=+b.dataset.ic;CL.editing=true;const s=CL.students[CL.cur];
+    app.innerHTML=`<div class="center"><p class="q">⭐ ${esc(s.no+'번 '+s.name)} 그림 칸 넣기</p><div id="stage"></div><button class="ghost" id="back2">← 현황표로</button></div>`;
+    clAssign(s.word,s.mean,s.seg,'남은 칸에 넣을 그림을 골라요',true);document.getElementById('back2').onclick=()=>{CL.editing=false;renderClassTable();};});
   app.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{Object.assign(CL.students[+b.dataset.c],{word:'',seg:[],mean:''});clSave();renderClassTable();});
   bindClassBar(renderClassTable);
   document.getElementById('back').onclick=renderClass;document.getElementById('pr').onclick=renderPrint;
@@ -724,7 +748,7 @@ function printNow(){
 function labelHTML(forPreview){
   const S=CL.sz||13,GAP=2.5,ROWG=2.6,list=CL.students.slice().sort((a,b)=>a.no-b.no);
   const p=forPreview?'.pview ':'';
-  const lab=c=>{if(!c)return `<div class="lb empty"></div>`;const k=capKind(c),sy=capSym(c);
+  const lab=c=>{if(!c)return `<div class="lb empty"></div>`;const k=capKind(c),sy=capSym(c);if(k==='icon')return `<div class="lb">${iconSVG(sy.slice(1),'62%')}</div>`;
     if(k==='imag')return `<div class="lb"><span class="n">?</span><span class="s" style="color:#777">${sy}</span></div>`;
     const el=ELEM[sy],col=CAT[el[2]][2];
     const sym=k==='approx'?`${sy[0]}<span style="opacity:.35">${sy[1]}</span>`:sy;
@@ -773,6 +797,7 @@ async function renderPages(){
         if(CL.guide!==false||!c0){rrect(x,bx,by,w,w,1.2*MM);x.stroke();}x.restore();
         if(!c0)continue;
         const k=capKind(c0),sy=capSym(c0);
+        if(k==='icon'){const d=ICONS[sy.slice(1)]||ICONS.star;const sc=w*0.62/24;x.save();x.translate(bx+(w-24*sc)/2,by+(w-24*sc)/2);x.scale(sc,sc);x.fillStyle=d[1];x.fill(new Path2D(d[0]),'evenodd');x.restore();continue;}
         const num=k==='imag'?'?':String(ELEM[sy][0]);const col=k==='imag'?'#777':CAT[ELEM[sy][2]][2];
         x.fillStyle='#222';x.textAlign='left';x.font=`700 ${S*0.2*MM}px Arial,sans-serif`;x.fillText(num,bx+S*0.1*MM,by+S*0.19*MM);
         x.font=`900 ${S*0.5*MM}px Arial,sans-serif`;x.textAlign='left';
