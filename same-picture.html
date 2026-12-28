@@ -510,6 +510,12 @@
   @keyframes beadIn { from { transform: scale(0); } }
 
   /* ---------- 6. 그림판 ---------- */
+  .dunder { position: absolute; pointer-events: none; }
+  .dprompt { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 2px 10px 0; flex-wrap: wrap; }
+  .dprompt span { font-size: 21px; font-weight: 800; color: #5a3e2b; background: #fff; border-radius: 18px; padding: 6px 14px; box-shadow: 0 4px 0 rgba(0,0,0,.07); }
+  .dprompt span:empty { display: none; }
+  @media (max-width: 520px) { .dprompt span { font-size: 17px; padding: 5px 10px; } }
+  .dprompt .spk { font-size: 24px; border: none; background: #fff; border-radius: 50%; width: 44px; height: 44px; box-shadow: 0 4px 0 rgba(0,0,0,.07); }
   .canvaswrap { flex: 1; width: 100%; padding: 4px 10px; min-height: 0; position: relative; }
   .canvaswrap canvas { width: 100%; height: 100%; background: #fff; border-radius: 22px; box-shadow: 0 6px 0 rgba(0,0,0,.08); touch-action: none; display: block; }
   .tools { display: flex; gap: 8px; align-items: center; }
@@ -897,8 +903,11 @@
       <button class="tool" id="dDone">✅</button>
     </div>
   </div>
+  <div class="dprompt hidden" id="dPrompt"><span id="dPText"></span><button class="spk" id="dPSpk">🔊</button><button class="tool" id="dPNew" aria-label="다른 그림">🖼️</button></div>
   <div class="canvaswrap" id="dWrap">
     <canvas id="dCanvas"></canvas>
+    <svg class="dunder hidden" id="dUnder" viewBox="0 0 300 300"></svg>
+    <div class="bdpick hidden" id="dPick"></div>
     <div class="ask hidden" id="dAsk">다 지울까요?<div class="row"><button class="big" id="dYes" style="background:#e8698a;box-shadow:0 6px 0 #b84d6a">지우기</button><button class="sub" id="dNo">아니요</button></div></div>
   </div>
   <div class="pens" id="dPens"></div>
@@ -1848,7 +1857,7 @@ $('catLang').addEventListener('click', e => { const b = e.target.closest('button
 const CATS = {
   // 쉬운 것부터 차례로 (1 쉬움 · 2 보통 · 3 어려움)
   mem: ['🧩 생각놀이', [['missing','👀','뭐가 없어졌지?','#ffb347',null,1], ['memory','🃏','카드 뒤집기','#7ec8ff',null,1], ['build','🏰','블록 만들기','#ff7a6b',null,1], ['maze','🐭','길 찾기','#6ccf8a',null,2], ['match','🔍','같은 그림 찾기','#ff8fab',null,2]]],
-  art: ['🎨 그림놀이', [['draw','🖍️','그림판','#f37fd0',null,1], ['color','🎨','색칠하기','#6ccf8a',null,1], ['trace','✏️','따라 그리기','#ffb347',null,2]]],
+  art: ['🎨 그림놀이', [['draw','🖍️','그림판','#f37fd0',null,1], ['draw','💭','상상 그리기','#9b8cff','anti',1], ['color','🎨','색칠하기','#6ccf8a',null,1], ['trace','✏️','따라 그리기','#ffb347',null,2]]],
   han: ['가A 글자놀이', { en: [['hangul','🔤','ABC 카드','#9b8cff','en',1], ['word','🐶','영어 낱말 짝꿍','#6ccf8a','en',1], ['write','✏️','알파벳 쓰기','#5aa9e6','en',2], ['fish','🎣','알파벳 낚시','#4fc3b8','en',2], ['balloon','🎈','영어 풍선','#ffb347','en',3]], ko: [['journey','🗺️','한글 여행','#ff8fab',null,1], ['hangul','가','가나다 카드','#9b8cff',null,1], ['word','🦒','낱말 짝꿍','#6ccf8a',null,1], ['write','✏️','따라 쓰기','#5aa9e6',null,2], ['myname','✍️','내 이름 쓰기','#f37fd0',null,2], ['fish','🎣','글자 낚시','#4fc3b8',null,2], ['balloon','🎈','한글 풍선','#ffb347',null,3]] }],
   num: ['🔢 숫자놀이', [['fingers','✋','손가락 세기','#ffb3c7',null,1], ['count','🍎','세어 보기','#ff8fab',null,1], ['more','⚖️','어느 쪽이 많을까','#ffb347',null,1], ['blocks','🧱','같은 수 블록','#ff7a6b',null,2], ['order','🔢','차례대로 콕콕','#6ccf8a',null,2], ['write','✏️','숫자 쓰기','#5aa9e6','num',2], ['listen','👂','듣고 숫자 누르기','#4fc3b8',null,3], ['math','➕','더하기 빼기','#9b8cff',null,3]]]
 };
@@ -3691,7 +3700,56 @@ const COUNT_WORD = ['하나!','둘!','셋!','넷!','다섯!','여섯!','일곱!'
    ========================================================= */
 (() => {
   const cv = $('dCanvas'), ctx = cv.getContext('2d'); cv.classList.add('ink');
-  $('dSave').addEventListener('click', () => saveCanvas(cv, '그림판'));
+  /* 상상 그리기 (안티컬러링): 반쯤 그려진 그림 + 질문, 나머지는 상상해서 */
+  const L = 'fill="none" stroke="#3b2a1e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"';
+  const cloud = (x, y, k) => `<path ${L} d="M${x - 50 * k} ${y + 20 * k} q-25 0 -22 -24 q4 -22 28 -18 q6 -30 38 -26 q24 4 28 24 q28 -6 34 18 q6 26 -22 26 z"/>`;
+  const drop = (x, y) => `<path ${L} stroke-width="4" d="M${x} ${y} q-7 12 0 16 q7 -4 0 -16"/>`;
+  const star = (x, y) => `<path ${L} stroke-width="4" d="M${x} ${y - 10} l3 7 l8 1 l-6 5 l2 8 l-7 -4 l-7 4 l2 -8 l-6 -5 l8 -1 z"/>`;
+  const ANTI = [
+    ['🙂', '누구 얼굴일까요? 눈, 코, 입을 그려요', `<ellipse ${L} cx="150" cy="150" rx="92" ry="108"/><path ${L} d="M60 140 q-24 0 -22 24 q2 20 26 14 M240 140 q24 0 22 24 q-2 20 -26 14 M122 256 l-6 34 M178 256 l6 34"/>`],
+    ['🐟', '어항에 물고기를 그려요', `<path ${L} d="M95 40 h110 v18 q70 40 60 130 q-10 88 -115 92 q-105 -4 -115 -92 q-10 -90 60 -130 z M50 110 q50 -12 100 0 q50 12 100 0 M62 232 q88 -26 176 0 M84 246 q-8 -30 6 -52 M98 246 q8 -26 -4 -46"/>`],
+    ['🎂', '생일 케이크를 꾸며요', `<path ${L} d="M30 262 h240 M70 165 v88 h160 v-88"/><ellipse ${L} cx="150" cy="165" rx="80" ry="22"/><path ${L} d="M144 142 v-36 h12 v36 M150 86 q-11 14 0 20 q11 -6 0 -20"/>`],
+    ['🥚', '알에서 무엇이 나왔을까요?', `<path ${L} d="M70 178 q0 102 80 102 q80 0 80 -102 l-18 -20 l-16 22 l-20 -26 l-18 24 l-16 -24 l-18 22 l-16 -20 l-18 20 z"/>`],
+    ['🍽️', '접시에 맛있는 음식을 그려요', `<circle ${L} cx="150" cy="160" r="100"/><circle ${L} cx="150" cy="160" r="74"/><path ${L} d="M24 70 v40 q8 12 16 0 v-40 M32 110 v150 M276 175 v90"/><ellipse ${L} cx="276" cy="140" rx="12" ry="24"/>`],
+    ['🎈', '풍선을 그려요. 무슨 색일까요?', `<path ${L} d="M128 272 q22 -16 44 0 q-4 14 -22 14 q-18 0 -22 -14 M150 262 Q115 200 70 120 M150 262 Q150 180 150 80 M150 262 Q185 200 230 120"/>`],
+    ['🪟', '창문 밖에 뭐가 보일까요?', `<rect ${L} x="45" y="40" width="210" height="210" rx="8"/><path ${L} d="M45 40 q40 60 8 160 q-4 8 -8 0 M255 40 q-40 60 -8 160 q4 8 8 0"/><rect ${L} x="32" y="250" width="236" height="16" rx="6"/>`],
+    ['🚀', '우주에서 누구를 만났을까요?', `<path ${L} d="M45 272 v-58 q20 -46 40 0 v58 z M45 252 l-16 20 h16 M85 252 l16 20 h-16"/><circle ${L} cx="65" cy="226" r="8"/>${star(240, 50)}${star(272, 150)}${star(190, 240)}${star(120, 40)}`],
+    ['👑', '왕관을 쓴 사람은 누구일까요?', `<path ${L} d="M90 92 l10 -55 l30 35 l20 -45 l20 45 l30 -35 l10 55 z M90 92 h120 v18 h-120 z"/>`],
+    ['🌳', '나무에 무엇이 열렸을까요?', `<path ${L} d="M60 282 h180 M134 282 q6 -70 0 -122 M166 282 q-6 -70 0 -122 M134 160 q-30 -20 -60 -62 M166 160 q30 -20 60 -62 M150 160 v-80 M108 134 q-26 0 -42 -16 M192 134 q26 0 42 -16"/>`],
+    ['🐾', '줄 끝에 누구를 산책시킬까요?', `<path ${L} d="M40 38 q-12 32 15 38 q28 -6 12 -38 z M52 76 q40 96 92 84 q60 -12 76 62"/><circle ${L} cx="222" cy="232" r="10"/>`],
+    ['🏠', '이 집에는 누가 살까요?', `<path ${L} d="M40 135 L150 48 L260 135 M60 120 v150 h180 v-150"/><rect ${L} x="76" y="150" width="54" height="44"/><rect ${L} x="170" y="150" width="54" height="44"/><rect ${L} x="125" y="205" width="50" height="65"/>`],
+    ['☂️', '우산 아래에 누가 있을까요?', `<path ${L} d="M40 120 q110 -110 220 0 q-27 -18 -55 0 q-28 -18 -55 0 q-28 -18 -55 0 q-28 -18 -55 0 z M150 120 v150 q0 15 -15 15 q-12 0 -12 -12"/>${drop(50, 30)}${drop(110, 20)}${drop(200, 25)}${drop(260, 40)}${drop(30, 180)}${drop(270, 200)}`],
+    ['🚗', '자동차에 누가 탔을까요?', `<path ${L} d="M30 210 v-36 q0 -10 15 -12 l40 -6 l30 -42 h80 l30 42 l35 6 q15 2 15 12 v36 z M122 120 h76 l24 38 h-124 z"/><circle ${L} cx="85" cy="212" r="24"/><circle ${L} cx="215" cy="212" r="24"/>`],
+    ['🖼️', '액자에 우리 가족을 그려요', `<rect ${L} x="35" y="35" width="230" height="230" rx="8"/><rect ${L} x="58" y="58" width="184" height="184" rx="4"/>`],
+    ['🪴', '화분에 어떤 꽃이 피었을까요?', `<path ${L} d="M95 205 h110 l-15 72 h-80 z M100 208 q50 10 100 0"/><rect ${L} x="85" y="188" width="130" height="18" rx="6"/>`],
+    ['👕', '내 티셔츠를 멋지게 꾸며요', `<path ${L} d="M100 50 q50 30 100 0 l55 35 l-25 42 l-25 -15 v150 h-110 v-150 l-25 15 l-25 -42 z"/>`],
+    ['🎁', '선물 상자에서 뭐가 나왔을까요?', `<rect ${L} x="70" y="160" width="160" height="112" rx="4"/><path ${L} d="M150 160 v112 M58 128 l162 -42 l6 22 l-162 42 z"/>`],
+    ['🐌', '달팽이 집을 예쁘게 꾸며요', `<circle ${L} cx="128" cy="170" r="72"/><path ${L} d="M40 252 h196 q34 0 34 -34 v-30 M246 186 l-10 -46 M262 186 l14 -42"/><circle ${L} cx="235" cy="134" r="6"/><circle ${L} cx="278" cy="138" r="6"/>`],
+    ['☁️', '구름에 얼굴을 그려 줘요', cloud(95, 85, 1.1) + cloud(215, 140, 1) + cloud(130, 225, 1.2)]
+  ];
+  let anti = false, antiK = -1;
+  function antiPick() {
+    const box = $('dPick'); box.innerHTML = '';
+    ANTI.forEach((a, i) => { const b = document.createElement('button'); b.className = i === antiK ? 'on' : ''; b.innerHTML = `<b>${a[0]}</b><span style="font-size:13px">${a[1].split(/[?.]/)[0]}</span>`; b.addEventListener('click', () => { SND.tap(); antiLoad(i); }); box.appendChild(b); });
+    box.classList.remove('hidden'); say('무엇을 그려 볼까요?');
+  }
+  function antiLoad(i) {
+    antiK = i; $('dPick').classList.add('hidden');
+    $('dUnder').innerHTML = ANTI[i][2]; $('dPText').textContent = ANTI[i][1];
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+    say(ANTI[i][1]);
+  }
+  function placeUnder() { const r = cv.getBoundingClientRect(), w = $('dWrap').getBoundingClientRect(), u = $('dUnder'); u.style.left = (r.left - w.left) + 'px'; u.style.top = (r.top - w.top) + 'px'; u.style.width = r.width + 'px'; u.style.height = r.height + 'px'; }
+  $('dPNew').addEventListener('click', antiPick);
+  $('dPSpk').addEventListener('click', () => antiK >= 0 && say(ANTI[antiK][1]));
+  // 저장: 상상 그리기는 밑그림까지 합쳐서
+  $('dSave').addEventListener('click', () => {
+    if (!anti || antiK < 0) { saveCanvas(cv, '그림판'); return; }
+    const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.drawImage(cv, 0, 0);
+    const u = $('dUnder'), xml = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="${cv.width}" height="${cv.height}">${u.innerHTML}</svg>`;
+    const img = new Image(); img.onload = () => { o.drawImage(img, 0, 0, cv.width, cv.height); saveCanvas(out, '상상 그리기'); };
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  });
   const COLS = ['#ff5b6e','#ff9f43','#ffd93d','#5cd65c','#4da6ff','#a66cff','#ff8fcf','#a0703c','#3b2a1e','rainbow'];
   const STAMPS = ['⭐','❤️','🐶','🐱','🌸','🚗','🦋','🍎','☀️','🎈'];
   const DS = [3, 6, 10, 16, 24, 36];
@@ -3770,7 +3828,14 @@ const COUNT_WORD = ['하나!','둘!','셋!','넷!','다섯!','여섯!','일곱!'
   $('dNo').addEventListener('click', () => $('dAsk').classList.add('hidden'));
   $('dYes').addEventListener('click', () => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); $('dAsk').classList.add('hidden'); SND.pop(); });
   palette();
-  GAMES.draw = { enter() { requestAnimationFrame(resize); }, resize };
+  GAMES.draw = {
+    enter(arg) {
+      anti = arg === 'anti';
+      ['dPrompt', 'dUnder'].forEach(k => $(k).classList.toggle('hidden', !anti)); $('dPick').classList.add('hidden');
+      requestAnimationFrame(() => { resize(); placeUnder(); if (anti) { if (antiK < 0) antiPick(); else say(ANTI[antiK][1]); } });
+    },
+    resize() { resize(); placeUnder(); }
+  };
 })();
 
 /* =========================================================
@@ -4742,7 +4807,7 @@ let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTime
 
 renderStickers(); renderPet();
 
-const APP_VERSION = 66;  // sw.js의 kokkok-v 숫자와 같게
+const APP_VERSION = 67;  // sw.js의 kokkok-v 숫자와 같게
 $('verNote').textContent = '버전 ' + APP_VERSION;
 // 어른용: 새 버전 받기 (아래로 당겨 새로고침은 아이가 놀다 실수로 하지 않게 막혀 있어요)
 $('updBtn').addEventListener('click', async () => {
